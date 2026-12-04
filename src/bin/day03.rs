@@ -8,22 +8,19 @@ fn main() {
 
 
     let tree_positions_dup: Vec<(usize, usize)> = input.iter().enumerate().map(|(y, row)| row.iter().enumerate().filter(|(_x, c)| **c == '#').map(move |(x, _c)| (x, y))).flatten().collect();
-    let mut tree_positions = vec![];
+    println!("{tree_positions_dup:?}");
+    let mut tree_positions: Vec<(i32, i32)> = vec![];
     for (x, y) in tree_positions_dup {
-        if tree_positions.contains(&(x, y)) {
+        if tree_positions.contains(&(x as i32, y as i32)) {
             continue;
         }
-        if tree_positions.contains(&(y, x)) {
-            continue;
-        }
-        tree_positions.push((x, y));
+        tree_positions.push((x as i32, y as i32));
     }
+    println!("{tree_positions:?}");
 
 
-    //let tree_pairs: Vec<((usize, usize), (usize, usize))> =  tree_positions.clone().iter().map(|a| tree_positions.clone().iter().map(|b| (*a, *b)).collect::<Vec<((usize, usize),(usize, usize))>>()).flatten().filter(|((x1, y1), (x2, y2))| x1*10000+y1 < x2*10000+y2).collect();
-    let tree_pairs_usize: Vec<((usize, usize), (usize, usize))> =  tree_positions.clone().iter().map(|a| tree_positions.clone().iter().map(|b| (*a, *b)).collect::<Vec<((usize, usize),(usize, usize))>>()).flatten().filter(|((x1, y1), (x2, y2))| x1*10000+y1 < x2*10000+y2).collect();
-
-    let tree_pairs: Vec<_> = tree_pairs_usize.iter().map(|((x1, y1), (x2, y2))| ((*x1 as i32, *y1 as i32), (*x2 as i32, *y2 as i32))).collect();
+    let tree_pairs: Vec<((i32, i32), (i32, i32))> =  tree_positions.clone().iter().map(|a| tree_positions.clone().iter().map(|b| (*a, *b)).collect::<Vec<((i32, i32),(i32, i32))>>()).flatten().filter(|((x1, y1), (x2, y2))| x1 != x2 || y1 != y2).collect();
+    println!("{tree_pairs:?}");
 
 
     let mut count = 0;
@@ -31,10 +28,21 @@ fn main() {
         let dx = x2 - x1;
         let dy = y2 - y1;
 
-        let sib1 = ((x1 - dy),(y1 + dx) , (x2 - dy),(y2 + dx));
-        let sib2 = ((x1 + dy),(y1 - dx) , (x2 + dy),(y2 - dx));
-        // need to get a set to dedup all 4 corners
+        let sib1 = (((x1 - dy),(y1 + dx)) , ((x2 - dy),(y2 + dx)));
+        let sib2 = (((x1 + dy),(y1 - dx)) , ((x2 + dy),(y2 - dx)));
+        // need to get a set to dedup all 4 corners? or just divide by 4 at the end?
+
+        if tree_positions.contains(&sib1.0) && tree_positions.contains(&sib1.1) {
+            count += 1;
+        }
+
+        if tree_positions.contains(&sib2.0) && tree_positions.contains(&sib2.1) {
+            count += 1;
+        }
     }
+
+    let count = count / 8;
+    println!("{count}");
 
 
 
