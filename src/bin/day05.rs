@@ -39,7 +39,28 @@ fn main() {
     }
 
     let sum: i32 = set.iter().sum();
-    println!("{sum}");
+    println!("Part 1: {sum}");
+
+    
+    for iteration in 1..=1000 {
+        let mut did_add = false;
+        let set_copy = set.clone();
+        // First iteration
+        for btn in &btns {
+            for num in &set_copy {
+                let new_num = apply(*num, btn);
+                if new_num <= 9999 && !set_copy.contains(&new_num) {
+                    set.insert(new_num);
+                    did_add = true;
+                }
+            }
+        }
+        if !did_add { break; };
+        println!("{iteration}");
+    }
+
+    let sum: i32 = set.iter().sum();
+    println!("Part 2: {sum}");
 }
 
 fn apply(num: i32, btn: &Btn) -> i32 {
