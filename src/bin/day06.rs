@@ -1,6 +1,7 @@
 use std::fs;
 use std::collections::HashSet;
 use std::collections::HashMap;
+use std::iter;
 
 
 fn main() {
@@ -26,46 +27,129 @@ fn main() {
 
     let neighbors: HashMap<i32, Vec<i32>> = conns.into_iter().collect();
 
+    let mut map: HashMap<(i32, i32), i32> = HashMap::new();
 
+    map.insert((47,30), 1);
+    let one_neighbors = neighbors.get(&1).unwrap();
+    // Initial guess for these
+    map.insert((47,31), one_neighbors[0]);
+    map.insert((47,29), one_neighbors[1]);
+    map.insert((48,30), one_neighbors[3]);
+    map.insert((46,30), one_neighbors[2]);
 
-    let corner = neighbors.iter().find(|(_f, tos)| tos.len() == 2).unwrap().0;
-    println!("{corner:?}");
+    let mut open: HashSet<(i32, i32)> = HashSet::new();
+    let mut tried: HashSet<(i32, i32)> = HashSet::new();
+    let mut closed: HashSet<(i32, i32)> = HashSet::new();
+    let mut closed_values: HashSet<i32> = HashSet::new();
 
-    let mut line = Vec::new();
-    line.push(corner);
+    for pos in map.keys() {
+        closed.insert(*pos);
+        closed_values.insert(*map.get(pos).unwrap());
+    }
 
-    let mut current = corner;
-    let mut adj: Vec<i32> = neighbors.get(corner).unwrap().to_vec();
+    for pos in map.keys() {
+        for n in neumann(*pos) {
+            if !closed.contains(&n) {
+                open.insert(n);
+            }
+        }
+    }
+    loop {
+        let curr = *open.iter().next().unwrap();
+        let possibilities_by_neighbor = neumann(curr)
+            .iter()
+            .filter_map(|np| map.get(np))
+            .map(|n| neighbors.get(n).unwrap().clone())
+            .collect::<Vec<Vec<i32>>>();
+        let possibilities_from_neighbors = possibilities_by_neighbor
+            .iter()
+            .map(|e| {
+                let e_set: HashSet<i32> = e.clone().into_iter().collect();
+                e_set
+            }).reduce(|acc: HashSet<i32>, e_set| {
+                let res: HashSet<i32> = acc.intersection(&e_set).cloned().collect();
+                res
+            }).unwrap();
+        let possibilities: Vec<i32> = possibilities_from_neighbors.iter().cloned().filter(|v| !closed_values.contains(v)).collect();
+        //println!("{possibilities_by_neighbor:?}");
+        //println!("{possibilities_from_neighbors:?}");
+        //println!("{possibilities:?}");
+        if possibilities.len() > 1 {
+            open.remove(&curr);
+            tried.insert(curr);
+        } else if let Some(val) = possibilities.first() {
+            // Adding a new entry
+            open.remove(&curr);
+            closed.insert(curr);
+            closed_values.insert(*val);
+            map.insert(curr, *val);
+            for n in neumann(curr) {
+                if !closed.contains(&n) {
+                    open.insert(n);
+                }
+            }
+        } else {
+            // There are no possible value here => edge or an error
+            open.remove(&curr);
+        }
 
-    for _i in 1..99 {
-        let Some(next) = neighbors.get(&adj[0]).unwrap().into_iter().filter(|n| neighbors.get(&adj[1]).unwrap().contains(n) && *n != current).next() else {
-            println!("No next");
-            break;
-        };
-        current = next;
-        line.push(current);
-        let new_adj = neighbors.get(&current).unwrap().iter().filter(|n| !adj.contains(n)).cloned().collect::<Vec<_>>();
-        adj = new_adj;
-        if adj.len() != 2 {
-            let len = adj.len();
-            println!("Wrong adj: {len}");
+        //print_map(&map);
+        //println!("--------------------------------------------------");
+
+        if open.is_empty() {
+            open = tried.clone();
+            tried.clear();
+        }
+        if open.is_empty() {
             break;
         }
     }
 
-    println!("{line:?}");
-    let other_corner_neighbors = neighbors.get(&line.last().unwrap());
-    println!("{other_corner_neighbors:?}");
 
-    let len = line.len();
-    println!("{len}");
-    let mid = line[len/2];
-    println!("{mid}");
+    print_map(&map);
+
+    let two_pos = map.iter().find_map(|((x, y), v)| if *v == 2 { Some((*x, *y)) } else { None });
+    println!("Two: {two_pos:?}");
+
+    let three_pos = map.iter().find_map(|((x, y), v)| if *v == 3 { Some((*x, *y)) } else { None });
+    println!("Three: {three_pos:?}");
+
+    let goal_pos = map.iter().find_map(|((x, y), v)| if *v == 2026 { Some((*x, *y)) } else { None });
+    println!("Goal: {goal_pos:?}");
+}
+
+fn neumann(pos: (i32, i32)) -> Vec<(i32, i32)> {
+    return vec![
+        (pos.0+1, pos.1),
+        (pos.0-1, pos.1),
+        (pos.0, pos.1+1),
+        (pos.0, pos.1-1)
+    ];
+}
+
+fn print_map(map: &HashMap<(i32, i32), i32>) {
+    let x_min = *map.keys().map(|(x, _)| x).min().unwrap();
+    let x_max = *map.keys().map(|(x, _)| x).max().unwrap();
+    let y_min = *map.keys().map(|(_, y)| y).min().unwrap();
+    let y_max = *map.keys().map(|(_, y)| y).max().unwrap();
+
+    let width = map.values().map(|v| v.to_string().len()).max().unwrap();
 
 
+    for y in y_min..=y_max {
+        for x in x_min..=x_max {
+            let val = map.get(&(x, y));
+            let s: String = match val {
+                None => iter::repeat_n(' ', width).collect(),
+                Some(v) => format!("{:width$}", v.to_string(), width = width)
+            };
+            print!("|{}", s);
+        }
 
-
-
+        let width_in_cells: usize = ((x_max-x_min+1) as usize).try_into().unwrap();
+        println!();
+        println!("{}", iter::repeat_n('-', width_in_cells * (width + 1)).collect::<String>());
+    }
 }
 
 fn parse_line(line: &str) -> (i32, Vec<i32>) {
